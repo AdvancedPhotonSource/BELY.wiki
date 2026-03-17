@@ -313,7 +313,7 @@ Used to upload a file attachment to a log entry.
 | `log_id` | int | Yes | ID of the log entry to attach the file to. |
 | `body` | str | Yes | Path to the file to upload. |
 | `append_reference` | bool | No | If `True`, appends a reference to the attachment in the log entry body. |
-| `file_name` | str | No | Name to use for the uploaded file. If not provided, uses the original file name. |
+| `file_name` | str | Yes | Name to use for the uploaded file. |
 
 **Returns:** `LogEntryAttachment` object with the following attributes:
 
