@@ -301,6 +301,74 @@ print(section.id)
 # Now the section id can be used to add log entries to.
 ```
 
+#### Upload Attachment
+
+Used to upload a file attachment to a log entry.
+
+**Parameters:**
+
+| Name | Type | Required | Description |
+|------|------|----------|-------------|
+| `log_document_id` | int | Yes | ID of the log document. |
+| `log_id` | int | Yes | ID of the log entry to attach the file to. |
+| `body` | str | Yes | Path to the file to upload. |
+| `append_reference` | bool | No | If `True`, appends a reference to the attachment in the log entry body. |
+| `file_name` | str | No | Name to use for the uploaded file. If not provided, uses the original file name. |
+
+**Returns:** `LogEntryAttachment` object with the following attributes:
+
+| Name | Type | Description |
+|------|------|-------------|
+| `markdown_reference` | str | Markdown string to embed the attachment in a log entry. |
+| `download_path` | str | API path to download the attachment. |
+| `original_filename` | str | Original name of the uploaded file. |
+| `stored_filename` | str | Name of the file as stored on the server. |
+
+**Example (auto-append):**
+
+```py
+uploadReference = logbook_api.upload_attachment(log_document_id=10257, log_id=45722, body='./data/AnlLogo.png',
+                                       append_reference=True,
+                                       file_name='test.jpg')
+```
+
+When `append_reference=True`, the markdown reference is automatically appended to the log entry body.
+
+**Example (manual reference):**
+
+```py
+uploadReference = logbook_api.upload_attachment(log_document_id=10257, log_id=45722, body='./data/AnlLogo.png',
+                                       append_reference=False,
+                                       file_name='test.jpg')
+
+# Manually add the reference to a log entry
+log_entry = logbook_api.get_log_entry_template(log_document_id)
+log_entry.log_entry += uploadReference.markdown_reference
+log_entry = logbook_api.add_update_log_entry(log_entry)
+```
+
+#### Get Log Entry Attachments
+
+Used to fetch all attachments for a log entry.
+
+**Parameters:**
+
+| Name | Type | Required | Description |
+|------|------|----------|-------------|
+| `log_document_id` | int | Yes | ID of the log document. |
+| `log_id` | int | Yes | ID of the log entry. |
+
+**Returns:** list of `LogEntryAttachment` objects.
+
+**Example:**
+
+```py
+attachments = logbook_api.get_log_entry_attachments(log_document_id=10257, log_id=45722)
+
+for attachment in attachments:
+    print("%s -> %s" % (attachment.original_filename, attachment.download_path))
+```
+
 ## Search
 
 This route provides functionality to search log documents and log entries.
@@ -437,7 +505,7 @@ for group in all_groups:
 
 ## Full Example
 
-In the example below the user creates a new log document in the controls logbook using the controls issue template, updates it, and performs a search.
+In the example below the user creates a new log document in the controls logbook using the controls issue template, updates it, uploads attachments, and performs a search.
 
 ```py
 from BelyApiFactory import BelyApiFactory
@@ -492,6 +560,16 @@ default_entry = logbook_api.add_update_log_entry(default_entry)
 new_log_entry = LogEntry(item_id=new_log_document.id,
                          log_entry='Here is the solution...')
 new_log_entry = logbook_api.add_update_log_entry(new_log_entry)
+
+# Upload attachment and auto-append reference to the log entry
+logbook_api.upload_attachment(log_document_id=new_log_document.id, log_id=new_log_entry.id,
+                              body='./data/AnlLogo.png', append_reference=True,
+                              file_name='logo.png')
+
+# Fetch all attachments for the log entry
+attachments = logbook_api.get_log_entry_attachments(log_document_id=new_log_document.id, log_id=new_log_entry.id)
+for attachment in attachments:
+    print("%s -> %s" % (attachment.original_filename, attachment.download_path))
 
 # Search example
 results = search_api.search_logbook(
