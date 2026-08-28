@@ -1,11 +1,12 @@
 # BELY MCP Endpoint
 
-BELY exposes a [Model Context Protocol](https://modelcontextprotocol.io) endpoint at `/api/mcp`, letting an LLM client (Claude Code, Claude Desktop) search and read the logbook directly, without a sidecar process or the generated API client. It sits beside the REST API over the same data — it does not replace it, and has no write tools.
+BELY exposes a [Model Context Protocol](https://modelcontextprotocol.io) endpoint at `/api/mcp`, letting an LLM client (Claude Code, Claude Desktop) search and read the logbook directly, without a sidecar process or the generated API client. It implements `server/discover`, `tools/list`, and `tools/call` (see [Limitations](#limitations) for protocol revision support). It sits beside the REST API over the same data — it does not replace it.
+
+The endpoint is **read-only and unauthenticated**: no token, header, or OAuth flow is needed.
 
 ## Table of Contents
 
 - [Connecting](#connecting)
-- [Authentication](#authentication)
 - [Configuration](#configuration)
 - [Available Tools](#available-tools)
 - [Limitations](#limitations)
@@ -13,24 +14,10 @@ BELY exposes a [Model Context Protocol](https://modelcontextprotocol.io) endpoin
 ## Connecting
 
 ```sh
-claude mcp add --transport http bely https://<host>:8181/bely/api/mcp --header "token: <TOKEN>"
+claude mcp add --transport http bely https://<host>:8181/bely/api/mcp
 ```
 
-Anonymous connections (no `--header`) work too — see [Authentication](#authentication). Once connected, just ask the model things like "list the BELY logbook types" or "search BELY for beam dump".
-
-To get a token, log in via the REST API; the token comes back as a **response header**, not in the body:
-
-```sh
-curl -X POST https://<host>:8181/bely/api/auth/login \
-  -d 'username=<user>' -d 'password=<pass>' -D - -o /dev/null | grep -i '^token:'
-```
-
-## Authentication
-
-- No `token` header → anonymous access, matching the existing anonymous REST read routes. All tools work.
-- `token` header present but invalid/expired → rejected (a token that was offered and rejected is a real error, not a silent downgrade to anonymous).
-- Set `cdb.portal.mcp.requireAuth=true` to lock the endpoint down for deployments that want mandatory auth.
-- **No OAuth support.** The MCP spec's HTTP auth profile expects OAuth 2.1, which this endpoint does not implement — Claude Desktop's "Add custom connector" OAuth flow will not authenticate against it. Use manual header injection (as above), or front the endpoint with an OAuth-aware reverse proxy for internet-facing deployments.
+Once connected, just ask the model things like "list the BELY logbook types" or "search BELY for beam dump".
 
 ## Configuration
 
@@ -39,7 +26,6 @@ Set in `cdb.portal.properties`:
 | Property | Default | Description |
 |---|---|---|
 | `cdb.portal.mcp.enabled` | `true` | Disables the endpoint (404) when set to `false`. |
-| `cdb.portal.mcp.requireAuth` | `false` | Requires a valid `token` header for every call when `true`. |
 | `cdb.portal.mcp.allowedOrigins` | *(empty)* | Comma-separated list of allowed `Origin` header values for browser-based clients. Non-browser clients (Claude Code/Desktop) don't send `Origin` and are unaffected. |
 
 ## Available Tools
@@ -60,4 +46,10 @@ All results are hand-rendered, size-capped text (not raw entity JSON) with "show
 ## Limitations
 
 - Read-only: no create/update/attach tools are exposed over MCP. Use the REST API or the UI for writes.
-- Protocol revision `2026-07-28` only (stateless Streamable HTTP, no SSE, no sessions). Legacy MCP clients that require an `initialize` handshake are not supported.
+- Only data available to anonymous readers is exposed; there is no way to authenticate for additional access over MCP.
+- Dual-era Streamable HTTP: modern clients using per-request metadata (protocol revision
+  `2026-07-28`, including the `server/discover` method) are served statelessly. Clients that
+  speak an earlier revision (`2025-03-26` through `2025-11-25`) are served via a sessionless
+  `initialize` handshake instead — no `Mcp-Session-Id` is issued or required, since none of
+  BELY's tools carry per-connection state. Either way there's no SSE stream and no
+  server-initiated messages; `GET`/`DELETE` on the endpoint both return `405`.
